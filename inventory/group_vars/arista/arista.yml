@@ -1,0 +1,28 @@
+---
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: arista.eos.eos
+ansible_user: arista
+ansible_password: "{{ vault_ansible_password }}"
+
+ansible_become: true
+ansible_become_method: enable
+ansible_become_password: "{{ vault_enable_password }}"
+
+underlay_bgp:
+  peer_group: UNDERLAY_PEERS
+  address_family: ipv4
+  nexthop_address_family: ipv6
+  send_community: true
+  maximum_routes: 12000
+
+overlay_bgp:
+  peer_group: EVPN-OVERLAY-PEERS
+  update_source: Loopback0
+  ebgp_multihop: 3
+  send_community: extended
+  maximum_routes: 12000
+
+ip_routing: true
+ipv6_routing: true
+evpn_routing: true
+ip_routing_ipv6_interfaces: true

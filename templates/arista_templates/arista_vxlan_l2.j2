@@ -1,0 +1,15 @@
+interface {{vxlan.interface}}
+    vxlan source-interface {{ vxlan.source_interface }}
+    vxlan udp-port {{ vxlan.udp_port }}
+{% for vlan_id, config in (l2_vlans | default({})).items() %}
+    vxlan vlan {{ vlan_id }} vni {{ config.vni }}
+{% endfor %}
+!
+
+router bgp {{ bgp_asn }}
+{% for vlan_id, config in (l2_vlans | default({})).items() %}
+    vlan {{ vlan_id }}
+        rd auto
+        route-target both {{ config.route_target }}
+        redistribute learned
+    {% endfor %}

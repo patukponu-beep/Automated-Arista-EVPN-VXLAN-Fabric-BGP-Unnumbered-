@@ -1,0 +1,25 @@
+ansible_host: 192.168.22.178
+bgp_asn: 65010
+loopback: 100.1.1.2
+
+l3_interfaces:
+
+  gi0/0:
+    description: "Link to Remote User Network"
+    enabled: true
+    ip_address: 200.1.1.2
+    subnet_mask: 255.255.255.252
+
+  gi0/2:
+    description: "Uplink to LEAF3"
+    enabled: true
+    ip_address: 100.1.1.2
+    subnet_mask: 255.255.255.252
+
+external_bgp_peer:
+  100.1.1.1:
+    description: "BGP External Peer to LEAF3"
+    remote_as: 65003
+    networks:
+      200.1.1.0:
+        netmask: 255.255.255.252

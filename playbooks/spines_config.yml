@@ -1,0 +1,52 @@
+---
+- name: Configure spine switches
+  hosts: spine
+  gather_facts: false
+
+  tasks:
+    - name: Execute Spine Deployment with Automated Rollback
+      block:
+        # -------------------------------------------------------------
+        # 1. Interface Config + Initial Baseline Snapshot
+        # -------------------------------------------------------------
+        - name: Configure spine interfaces
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_interface_config.j2') }}"
+            backup: true
+            backup_options:
+              dir_path: "{{ playbook_dir }}/../backups/arista"
+              filename: "{{ inventory_hostname }}_pre_change.cfg"
+
+        # -------------------------------------------------------------
+        # 2. Underlay BGP
+        # -------------------------------------------------------------
+        - name: Configure spine underlay BGP
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_underlay_bgp.j2') }}"
+
+        # -------------------------------------------------------------
+        # 3. Overlay BGP
+        # -------------------------------------------------------------
+        - name: Configure spine overlay BGP
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_overlay_bgp.j2') }}"
+
+        # -------------------------------------------------------------
+        # 4. Save Configuration (Only if ALL 3 steps above succeeded)
+        # -------------------------------------------------------------
+        - name: Save configuration to startup-config
+          arista.eos.eos_config:
+            save_when: always
+
+      # ---------------------------------------------------------------
+      # EMERGENCY ROLLBACK (Triggers if ANY of tasks 1–3 fail)
+      # ---------------------------------------------------------------
+      rescue:
+        - name: 🚨 Deployment failed! Restoring Spine switch to baseline state
+          arista.eos.eos_config:
+            src: "{{ playbook_dir }}/../backups/arista/{{ inventory_hostname }}_pre_change.cfg"
+            replace: config
+
+        - name: Abort playbook execution
+          ansible.builtin.fail:
+            msg: "Deployment failed mid-stream. Spine switch was successfully restored to its pre-change configuration."

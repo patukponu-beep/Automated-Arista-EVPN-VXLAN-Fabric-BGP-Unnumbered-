@@ -1,0 +1,66 @@
+---
+- name: Configure service border leaf switches
+  hosts: service_border_leaf
+  gather_facts: false
+
+  tasks:
+    - name: Execute Service Border Leaf Deployment with Automated Rollback
+      block:
+        # -------------------------------------------------------------
+        # 1. Interface Config + Initial Baseline Snapshot
+        # -------------------------------------------------------------
+        - name: Configure service border leaf interfaces
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_interface_config.j2') }}"
+            backup: true
+            backup_options:
+              dir_path: "{{ playbook_dir }}/../backups/arista"
+              filename: "{{ inventory_hostname }}_pre_change.cfg"
+
+        # -------------------------------------------------------------
+        # 2. Underlay BGP
+        # -------------------------------------------------------------
+        - name: Configure Service Border Leaf underlay BGP
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_underlay_bgp.j2') }}"
+
+        # -------------------------------------------------------------
+        # 3. Overlay BGP
+        # -------------------------------------------------------------
+        - name: Configure Service Border Leaf overlay BGP
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_overlay_bgp.j2') }}"
+
+        # -------------------------------------------------------------
+        # 4. Layer 2 VXLAN
+        # -------------------------------------------------------------
+        - name: Configure Service Border Leaf Layer 2 VXLAN
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_vxlan_l2.j2') }}"
+
+        # -------------------------------------------------------------
+        # 5. Layer 3 VRFs
+        # -------------------------------------------------------------
+        - name: Configure Service Border Leaf Layer 3 VRFs
+          arista.eos.eos_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/arista_templates/arista_vxlan_l3.j2') }}"
+
+        # -------------------------------------------------------------
+        # 6. Save Configuration (Only if ALL 5 steps above succeeded)
+        # -------------------------------------------------------------
+        - name: Save configuration to startup-config
+          arista.eos.eos_config:
+            save_when: always
+
+      # ---------------------------------------------------------------
+      # EMERGENCY ROLLBACK (Triggers if ANY of tasks 1–5 fail)
+      # ---------------------------------------------------------------
+      rescue:
+        - name: 🚨 Deployment failed! Restoring Service Border Leaf to baseline state
+          arista.eos.eos_config:
+            src: "{{ playbook_dir }}/../backups/arista/{{ inventory_hostname }}_pre_change.cfg"
+            replace: config
+
+        - name: Abort playbook execution
+          ansible.builtin.fail:
+            msg: "Deployment failed mid-stream. Service Border Leaf was successfully restored to its pre-change configuration."

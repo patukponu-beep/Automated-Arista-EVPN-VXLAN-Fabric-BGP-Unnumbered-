@@ -1,0 +1,12 @@
+{% if external_bgp_peer is defined and external_bgp_peer %}
+router bgp {{ bgp_asn }}
+    bgp router-id {{ loopback }}
+{% for peer_ip, peer_config in (external_bgp_peer | default({})).items() %}
+    neighbor {{ peer_ip }} remote-as {{ peer_config.remote_as }}
+    neighbor {{ peer_ip }} description {{ peer_config.description }}
+
+{% for net_ip, net_config in (peer_config.networks | default({})).items() %}
+    network {{ net_ip }} mask {{ net_config.netmask }}
+{% endfor %}
+{% endfor %}    
+{% endif %}

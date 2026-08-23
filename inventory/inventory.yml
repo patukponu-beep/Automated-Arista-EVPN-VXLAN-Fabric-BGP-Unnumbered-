@@ -1,0 +1,28 @@
+all:
+  children:
+
+    arista:
+      children:
+        spine:
+          hosts:
+            SPINE1:
+            SPINE2:
+
+        leaf:
+          children:
+            leaf_fabric:
+              hosts:
+                LEAF1:
+                LEAF2:
+
+            service_border_leaf:
+              hosts:
+                LEAF3:
+
+    cisco:
+      hosts:
+        EDGE_ROUTER:
+
+    netscaler:
+      hosts:
+        NETSCALER:

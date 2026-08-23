@@ -1,0 +1,35 @@
+---
+# Management IP (NSIP)
+ansible_host: 192.168.22.200
+
+# Physical Interface
+trunk_interface: "1/1"
+
+# VLAN Definitions & IP Mapping
+snip_vlan: 20
+snip_address: 172.16.20.150
+snip_netmask: 255.255.255.0
+
+vip_vlan: 30
+lb_vip: 172.16.30.150
+lb_port: 80
+lb_service_type: HTTP
+lb_method: ROUNDROBIN
+backup_lbmethod: LEASTCONNECTION
+
+# Routing Configuration
+default_gateway: 172.16.30.1
+
+backend_route_network: 172.16.10.0
+backend_route_netmask: 255.255.255.0
+backend_route_gateway: 172.16.20.1
+
+# Updated Backend Web Servers (Subnet 172.16.10.0/24)
+backend_servers:
+  - name: web_server_1
+    ip: 172.16.10.10
+  - name: web_server_2
+    ip: 172.16.10.100
+
+vip_snip_address: "172.16.30.150"   # any free host IP in 172.16.30.0/24
+vip_snip_netmask: "255.255.255.0"

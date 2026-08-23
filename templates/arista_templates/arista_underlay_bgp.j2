@@ -1,0 +1,43 @@
+{% if ip_routing and ipv6_routing and ip_routing_ipv6_interfaces %}
+ip routing
+ipv6 unicast-routing
+ip routing ipv6 interfaces
+{% endif %}
+
+router bgp {{ bgp_asn }}
+   router-id {{ loopback }}
+   no bgp default ipv4-unicast
+   neighbor {{ underlay_bgp.peer_group }} peer-group
+
+{% if underlay_bgp.send_community %}
+   neighbor {{ underlay_bgp.peer_group }} send-community
+{% endif %}
+   neighbor {{ underlay_bgp.peer_group }} maximum-routes {{ underlay_bgp.maximum_routes }}
+
+{% if external_bgp_peer is defined and external_bgp_peer %}
+{% for peer_ip, config in (external_bgp_peer | default({})).items() %}
+   neighbor {{ config.peer_group }} peer-group
+{% endfor %}
+{% endif %}
+
+{% for peer_name, config in (bgp_unnumbered_peer | default({})).items() %}
+   neighbor interface {{ config.interface }} peer-group {{ config.peer_group }} remote-as {{ config.remote_as }}
+{% endfor %}
+
+{% for peer_ip, config in (external_bgp_peer | default({})).items() %}
+   neighbor {{ peer_ip }} peer-group {{ config.peer_group }}
+   neighbor {{ peer_ip }} remote-as {{ config.remote_as }}
+   neighbor {{ peer_ip }} description {{ config.description }}
+{% endfor %}
+
+   address-family {{ underlay_bgp.address_family }}
+      network {{ loopback }}/32
+      neighbor {{ underlay_bgp.peer_group }} activate
+      neighbor {{ underlay_bgp.peer_group }} next-hop address-family {{ underlay_bgp.nexthop_address_family }} originate
+
+{% if external_bgp_peer is defined and external_bgp_peer %}
+{% for peer_ip, config in (external_bgp_peer | default({})).items() %}
+      network {{ config.network }}
+      neighbor {{ peer_ip }} activate
+{% endfor %}
+{% endif %}

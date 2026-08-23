@@ -1,0 +1,204 @@
+---
+- name: Deploy NetScaler ADC Load Balancing Configuration
+  hosts: netscaler
+  gather_facts: false
+
+  tasks:
+    - name: Execute NetScaler ADC Deployment with Error Handling
+      block:
+        # ==================================================================
+        # LAYER 2 SETUP: VLANs & 802.1Q Interface Tagging
+        # ==================================================================
+
+        # 1. Create VLAN 20 and VLAN 30
+        - name: Create VLAN 20 and VLAN 30
+          netscaler.adc.vlan:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            id: "{{ item }}"
+            state: present
+          loop:
+            - "{{ snip_vlan }}"
+            - "{{ vip_vlan }}"
+
+        # 2. Bind Interface 1/1 as TAGGED Trunk
+        - name: Bind Interface 1/1 as tagged on VLAN 20 and VLAN 30
+          netscaler.adc.vlan_interface_binding:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            id: "{{ item }}"
+            ifnum: "{{ trunk_interface }}"
+            tagged: true
+            state: present
+          loop:
+            - "{{ snip_vlan }}"
+            - "{{ vip_vlan }}"
+
+        # ==================================================================
+        # LAYER 3 SETUP: IPs, VLAN Bindings & Routing
+        # ==================================================================
+
+        # 3. Configure Subnet IP (SNIP) - fabric-facing address on VLAN 20
+        - name: Configure SNIP
+          netscaler.adc.nsip:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            ipaddress: "{{ snip_address }}"
+            netmask: "{{ snip_netmask }}"
+            type: SNIP
+            state: present
+
+        # 4. Bind SNIP to VLAN 20
+        - name: Bind SNIP to VLAN 20
+          netscaler.adc.vlan_nsip_binding:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            id: "{{ snip_vlan }}"
+            ipaddress: "{{ snip_address }}"
+            netmask: "{{ snip_netmask }}"
+            state: present
+
+        # 5. Configure VIP as a proper subnet-aware IP on VLAN 30
+        #    (must exist with the real subnet mask, not /32, before the
+        #    default route through this subnet can be created)
+        - name: Configure VIP IP with subnet mask
+          netscaler.adc.nsip:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            ipaddress: "{{ lb_vip }}"
+            netmask: "255.255.255.0"
+            type: VIP
+            state: present
+
+        # 6. Bind VIP to VLAN 30
+        - name: Bind VIP to VLAN 30
+          netscaler.adc.vlan_nsip_binding:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            id: "{{ vip_vlan }}"
+            ipaddress: "{{ lb_vip }}"
+            netmask: "255.255.255.0"
+            state: present
+
+        # 7. Configure Default Route (0.0.0.0/0 via VLAN 30 Gateway)
+        - name: Configure Default Route
+          netscaler.adc.route:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            network: 0.0.0.0
+            netmask: 0.0.0.0
+            gateway: "{{ default_gateway }}"
+            state: present
+
+        # 8. Configure Static Route to Backend Servers (172.16.10.0/24 via VLAN 20 Gateway)
+        - name: Configure Static Route for Backend Web Subnet
+          netscaler.adc.route:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            network: "{{ backend_route_network }}"
+            netmask: "{{ backend_route_netmask }}"
+            gateway: "{{ backend_route_gateway }}"
+            state: present
+
+        # ==================================================================
+        # LAYER 4-7 SETUP: Real Servers, Service Group, & VIP
+        # ==================================================================
+
+        # 9. Define Backend Real Web Servers
+        - name: Create Real Backend Servers
+          netscaler.adc.server:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            name: "{{ item.name }}"
+            ipaddress: "{{ item.ip }}"
+            state: present
+          loop: "{{ backend_servers }}"
+
+        # 10. Create Service Group
+        - name: Create Web Service Group
+          netscaler.adc.servicegroup:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            servicegroupname: sg_web_app
+            servicetype: "{{ lb_service_type }}"
+            state: present
+
+        # 11. Bind Real Servers to Service Group
+        - name: Bind Real Servers to Web Service Group
+          netscaler.adc.servicegroup_servicegroupmember_binding:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            servicegroupname: sg_web_app
+            servername: "{{ item.name }}"
+            port: "{{ lb_port }}"
+            state: present
+          loop: "{{ backend_servers }}"
+
+        # 12. Create Load Balancing Virtual Server
+        #     (references the VIP IP already created in step 5, so this is
+        #     idempotent - it configures the lbvserver entity that "owns"
+        #     that IP for L4-7 load balancing rather than re-creating the IP)
+        - name: Create LB Virtual Server
+          netscaler.adc.lbvserver:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            name: lb_vs_web_app
+            servicetype: "{{ lb_service_type }}"
+            ipv46: "{{ lb_vip }}"
+            port: "{{ lb_port }}"
+            lbmethod: "{{ lb_method }}"
+            backuplbmethod: "{{ backup_lbmethod }}"
+            state: present
+
+        # 13. Bind Service Group to LB Virtual Server
+        - name: Bind Service Group to LB Virtual Server
+          netscaler.adc.lbvserver_servicegroup_binding:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+            name: lb_vs_web_app
+            servicegroupname: sg_web_app
+            state: present
+
+        # 14. Save Running Configuration to Flash Memory
+        - name: Save NetScaler Configuration
+          netscaler.adc.save_config:
+            nsip: "{{ nsip }}"
+            nitro_user: "{{ nitro_user }}"
+            nitro_pass: "{{ nitro_pass }}"
+            validate_certs: "{{ validate_certs }}"
+
+      # ==================================================================
+      # EMERGENCY RECOVERY
+      # ==================================================================
+      rescue:
+        - name: 🚨 NetScaler API deployment failed!
+          ansible.builtin.fail:
+            msg: >
+              API call failed mid-playbook! 
+              Configuration save was skipped to protect saved flash memory (ns.conf).

@@ -1,0 +1,13 @@
+{% for interface_name, config in (l3_interfaces | default({})).items() %}
+{% if config.ip_address == "dhcp" %}
+interface {{ interface_name }}
+    description {{ config.description }}
+    ip address {{ config.ip_address }}
+    no shutdown
+{% elif config.subnet_mask is defined and config.subnet_mask %}
+interface {{ interface_name }}
+    description {{ config.description }}
+    ip address {{ config.ip_address }} {{ config.subnet_mask }}
+    no shutdown
+{% endif %}
+{% endfor %}

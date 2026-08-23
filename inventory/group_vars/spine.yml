@@ -1,0 +1,18 @@
+---
+device_role: spine
+overlay_next_hop_unchanged: true
+
+bgp_asn: 65000
+
+overlay_bgp_neighbors:
+  1.1.1.1:
+    description: "Overlay bgp peer to LEAF1"
+    remote_as: 65001
+
+  2.2.2.2:
+    description: "Overlay bgp peer to LEAF2"
+    remote_as: 65002
+
+  3.3.3.3:
+    description: "Overlay bgp peer to LEAF3"
+    remote_as: 65003

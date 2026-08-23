@@ -1,0 +1,35 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+
+# Ansible
+*.retry
+.ansible/
+ansible.log
+
+# Vault-encrypted secrets and password files
+vault_pass.txt
+.vault_pass
+*vault_password*
+
+# Device config backups (generated, not source)
+backups/
+
+# Ansible collections/roles pulled locally (if you install via requirements.yml)
+collections/
+roles/
+
+# Editor / OS cruft
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

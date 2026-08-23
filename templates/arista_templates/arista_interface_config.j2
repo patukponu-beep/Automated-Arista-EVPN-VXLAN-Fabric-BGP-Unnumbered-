@@ -1,0 +1,57 @@
+interface Loopback0
+   description Router ID
+   ip address {{ loopback }}/32
+   no shutdown
+!
+{% for vlan, conf in (l2_vlans | default({})).items() %}
+vlan {{ vlan }}
+    name {{ conf.name }}
+{% endfor %}
+
+{% if vlan_netscaler is defined and vlan_netscaler %}
+{% for vlan, conf in (vlan_netscaler | default({})).items() %}
+vlan {{ vlan }}
+    name {{ conf.name }}
+interface vlan {{ vlan }}
+    description {{ conf.description }}
+    ip address {{ conf.ip_address }}
+    no shutdown
+{% endfor %}
+{% endif %}
+
+{% for interface_name, config in (bgp_unnumbered_peer| default({})).items() %}
+{% if config.ipv6 %}
+interface {{ config.interface}}
+    no switchport
+    description {{ config.description }}
+    ipv6 enable
+    no shutdown
+{% endif %}
+{% endfor %}
+
+{% for interface_name, config in (l2_interfaces| default({})).items() %}
+{% if config.mode == "access" and config.enabled %}
+interface {{ interface_name }}
+    description {{ config.description }}
+    switchport mode {{ config.mode }}
+    switchport {{ config.mode }} vlan {{ config.vlan_id }}
+    no shutdown
+
+{% elif config.mode == "trunk" and config.enabled %}
+interface {{ interface_name }}
+    description {{config.description }}
+    switchport mode {{ config.mode }}
+    switchport {{ config.mode }} allowed vlan {{ config.tagged_vlans | join (',') }}
+    no shutdown
+{% endif %}
+{% endfor %}
+
+{% for interface_name, config in (l3_interfaces | default({})).items() %}
+{% if config.enabled %}
+interface {{ interface_name }}
+    description {{ config.description }}
+    no switchport
+    ip address {{ config.ip_address }} 
+    no shutdown
+{% endif %}
+{% endfor %}

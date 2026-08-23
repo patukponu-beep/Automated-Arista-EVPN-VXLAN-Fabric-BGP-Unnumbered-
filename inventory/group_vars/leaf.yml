@@ -1,0 +1,48 @@
+---
+device_role: leaf
+overlay_next_hop_unchanged: false
+
+overlay_bgp_neighbors:
+  4.4.4.4:
+    description: "Overlay bgp peer to SPINE1"
+    remote_as: 65000
+
+  5.5.5.5:
+    description: "Overlay bgp peer to SPINE2"
+    remote_as: 65000
+
+vxlan:
+  interface: Vxlan1
+  source_interface: Loopback0
+  udp_port: 4789
+
+l2_vlans:
+  10:
+    name: VLAN10
+    vni: 10010
+    rd: auto
+    route_target: "10010:10010"
+
+  20:
+    name: VLAN20
+    vni: 10020
+    rd: auto
+    route_target: "10020:10020"
+
+anycast_gateway_mac: "aa:aa:aa:aa:aa:aa"
+
+l3_vrfs:
+  PROD:
+    vni: 50000
+    route_target: "50000:50000"
+    redistribute_connected: true
+    
+
+    svis:
+      10:
+        description: VLAN10 Anycast Gateway
+        ip_address_virtual: 172.16.10.1/24
+
+      20:
+        description: VLAN20 Anycast Gateway
+        ip_address_virtual: 172.16.20.1/24

@@ -1,0 +1,34 @@
+ip virtual-router mac-address {{ anycast_gateway_mac }}
+!
+{% for vrf_name, vrf_data in (l3_vrfs | default({})).items() %}
+vrf instance {{ vrf_name }}
+!
+ip routing vrf {{ vrf_name }}
+!
+{% for vlan_id, svi in (vrf_data.svis | default({})).items() %}
+interface vlan {{ vlan_id }}
+    description {{ svi.description }}
+    vrf {{ vrf_name }}
+    ip address virtual {{ svi.ip_address_virtual }}
+    no shutdown
+    !
+{% endfor %}
+{% endfor %}
+
+interface {{ vxlan.interface }}
+{% for vrf_name, vrf_data in (l3_vrfs | default({})).items() %}
+    vxlan vrf {{ vrf_name }} vni {{ vrf_data.vni }}
+{% endfor %}
+!
+
+router bgp {{ bgp_asn }}
+    rd auto
+{% for vrf_name, vrf_data in (l3_vrfs | default({})).items() %}
+    vrf {{ vrf_name }}
+        route-target import evpn {{ vrf_data.route_target }}
+        route-target export evpn {{ vrf_data.route_target }}
+{% if vrf_data.redistribute_connected | default(false) %}
+        redistribute connected
+{% endif %}
+{% endfor %}
+!

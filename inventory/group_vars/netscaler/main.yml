@@ -1,0 +1,16 @@
+---
+# Run python API modules on local control node (NOT via SSH)
+ansible_connection: local
+
+# Default NetScaler admin username
+ansible_user: nsroot
+
+# Map vault password variable to ansible_password
+ansible_password: "{{ vault_ansible_password }}"
+
+# Direct mapping for NetScaler NITRO API parameters
+nsip: "{{ ansible_host }}"
+nitro_user: "{{ ansible_user }}"
+nitro_pass: "{{ ansible_password }}"
+nitro_protocol: https
+validate_certs: false

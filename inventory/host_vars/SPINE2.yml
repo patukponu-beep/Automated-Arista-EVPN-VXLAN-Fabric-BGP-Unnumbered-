@@ -1,0 +1,29 @@
+---
+ansible_host: 192.168.22.186
+loopback: 5.5.5.5
+bgp_asn: 65000
+
+
+bgp_unnumbered_peer:
+  LEAF1:
+    interface: eth2
+    description: "Downlink BGP Unnumbered Peer to LEAF1"
+    ipv6: true
+    remote_as: 65001
+    peer_group: UNDERLAY_PEERS
+
+  LEAF2:
+    interface: eth1
+    description: "Downlink BGP Unnumbered Peer to LEAF2"
+    ipv6: true
+    remote_as: 65002
+    peer_group: UNDERLAY_PEERS
+
+  LEAF3:
+    interface: eth4
+    description: "Downlink BGP Unnumbered Peer to LEAF3"
+    ipv6: true
+    remote_as: 65003
+    peer_group: UNDERLAY_PEERS
+
+  

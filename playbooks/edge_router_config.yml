@@ -1,0 +1,47 @@
+---
+- name: Configure Cisco Edge Router
+  hosts: cisco
+  gather_facts: false
+
+  tasks:
+    - name: Execute Edge Router Configuration with Rollback Protection
+      block:
+        # -------------------------------------------------------------
+        # STEP 1: Interface Config + Baseline Snapshot
+        # -------------------------------------------------------------
+        - name: Configure Cisco edge router interfaces
+          cisco.ios.ios_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/cisco_templates/cisco_interface_config.j2') }}"
+            backup: true
+            backup_options:
+              dir_path: "{{ playbook_dir }}/../backups/cisco"
+              filename: "{{ inventory_hostname }}_pre_change.cfg"
+
+        # -------------------------------------------------------------
+        # STEP 2: Underlay BGP Config
+        # -------------------------------------------------------------
+        - name: Configure Cisco edge router underlay BGP
+          cisco.ios.ios_config:
+            content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/cisco_templates/cisco_bgp.j2') }}"
+
+        # -------------------------------------------------------------
+        # STEP 3: Save to NVRAM (Only runs if Step 1 AND Step 2 succeeded)
+        # -------------------------------------------------------------
+        - name: Save configuration to startup-config
+          cisco.ios.ios_config:
+            save_when: always
+
+      # ---------------------------------------------------------------
+      # EMERGENCY ROLLBACK (Runs if STEP 1 OR STEP 2 fails!)
+      # ---------------------------------------------------------------
+      rescue:
+        - name: 🚨 Change failed! Restoring router to original baseline state
+          cisco.ios.ios_config:
+            src: "{{ playbook_dir }}/../backups/cisco/{{ inventory_hostname }}_pre_change.cfg"
+            replace: block
+
+        - name: Abort execution
+          ansible.builtin.fail:
+            msg: "Configuration step failed mid-play. Device was successfully rolled back to its pre-change state!"
+
+

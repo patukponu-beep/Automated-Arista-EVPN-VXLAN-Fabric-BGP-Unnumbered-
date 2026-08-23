@@ -1,0 +1,23 @@
+{% if evpn_routing | default(false) %}
+
+router bgp {{ bgp_asn }}
+    neighbor {{ overlay_bgp.peer_group }} peer group
+    neighbor {{ overlay_bgp.peer_group }} update-source {{ overlay_bgp.update_source }}
+    neighbor {{ overlay_bgp.peer_group }} maximum-routes {{ overlay_bgp.maximum_routes }}
+    neighbor {{ overlay_bgp.peer_group }} send-community {{ overlay_bgp.send_community }}
+    neighbor {{ overlay_bgp.peer_group }} ebgp-multihop {{ overlay_bgp.ebgp_multihop }}
+
+{% if overlay_next_hop_unchanged | default(false) %}
+    neighbor {{ overlay_bgp.peer_group }} next-hop-unchanged
+{% endif %}
+
+{% for neighbor_address, config in (overlay_bgp_neighbors | default ({})).items() %}
+    neighbor {{ neighbor_address }} peer group {{ overlay_bgp.peer_group }}
+    neighbor {{ neighbor_address }} remote-as {{ config.remote_as }}
+    neighbor {{ neighbor_address }} description {{ config.description }}
+{% endfor %}
+
+    address-family evpn
+        neighbor {{ overlay_bgp.peer_group }} activate
+
+{% endif %}

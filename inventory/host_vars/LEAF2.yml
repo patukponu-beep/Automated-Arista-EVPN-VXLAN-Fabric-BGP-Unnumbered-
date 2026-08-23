@@ -1,0 +1,34 @@
+---
+ansible_host: 192.168.22.172
+loopback: 2.2.2.2
+bgp_asn: 65002
+
+l2_interfaces:
+  eth3:
+    mode: access
+    description: "Webserver2-VLAN10"
+    enabled: true
+    vlan_id: 10
+
+  eth4:
+    mode: access
+    description: "VPC4-VLAN20"
+    enabled: true
+    vlan_id: 20
+
+
+bgp_unnumbered_peer:
+  SPINE1:
+    interface: eth2
+    description: "Uplink BGP Unnumbered Peer to SPINE1"
+    ipv6: true
+    remote_as: 65000
+    peer_group: UNDERLAY_PEERS
+  
+  SPINE2:
+    interface: eth1
+    description: "Uplink BGP Unnumbered Peer to SPINE2"
+    ipv6: true
+    remote_as: 65000
+    peer_group: UNDERLAY_PEERS  
+  
